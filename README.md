@@ -251,6 +251,14 @@ Example counts for a repository with Spring Boot 3.3.5 and React 18.3.1 installe
 | `src/test/java/.../OrderServiceTest.java` | 12 | 53,136 |
 | `pom.xml` | 10 | 54,374 |
 
+## Linters or instructions
+
+Use a linter when a rule can be checked by matching code, imports, dependencies or configuration. Examples include a banned import, a deprecated API, a minimum dependency version or a forbidden property key. A linter gives the same answer on every run, works in the IDE and CI, and can fail a required check. ESLint, ArchUnit, Error Prone, OpenRewrite and Semgrep already cover many of these rules.
+
+Use instructions when a rule needs judgment about intent or design. `SB-FW-1`, which asks for Spring's caching support in place of a hand-written cache, is hard to express as a pattern. Instructions also reach Copilot while it writes code, so they can steer a change before a linter ever runs.
+
+Many rules work best with both. When a rule moves into a linter, keep a one-line pointer to it in the instructions so Copilot writes compliant code the first time, and let the linter enforce it. Mark each rule as lintable or judgment-based when you review a rule pack, and move the lintable ones first.
+
 ## Limitations
 
 - **Instructions guide Copilot; they don't block merges.** Copilot can miss a violation or apply a rule wrongly. Enforce merge requirements with builds, tests, linters, required checks and code-owner review.
