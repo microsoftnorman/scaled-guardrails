@@ -6,13 +6,27 @@ This code sample shows one way to distribute version-specific Spring Boot and Re
 
 ## Install
 
-### Before you start
+### Bash installer for a single root module
+
+The Bash installer uses the latest published release by default. It requires Bash, Git, curl, jq, and tar. Run these commands from the root of the **target** Git working tree, and substitute the exact resolved versions from your Maven or Gradle build and React lockfile. Omit the option for a stack the repository doesn't use.
+
+```bash
+installer=$(mktemp) &&
+  curl -fsSLo "$installer" https://raw.githubusercontent.com/microsoftnorman/scaled-guardrails/v0.1.0/install.sh &&
+  bash "$installer" --release v0.1.0 --spring-boot 3.3.5 --react 18.2.0
+```
+
+The command previews the changes. Rerun it with `--apply` to write the rules, review skills, and install metadata under `.github/`, then review the changes in Git. Use `--main` in place of `--release v0.1.0` to fetch the current development snapshot. The installer records the exact source commit and stops if it finds a different installed rule pack. Use the Copilot prompt below for updates, monorepos, automatic version discovery, or opening an installation pull request.
+
+### Copilot install prompt
+
+#### Before you start
 
 - The target repository has the [Copilot cloud agent](https://docs.github.com/en/copilot/concepts/agents/coding-agent/about-coding-agent) enabled. To run the prompt locally instead, use Copilot CLI or VS Code agent mode signed in as someone who can read this repository and push to the target repository.
 - The agent must be able to read the configured rules-source repository. Confirm your agent's repository access before running the prompt; for a private source, use an agent that can authenticate to it.
 - [Custom instructions are enabled for Copilot code review](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions#enabling-or-disabling-custom-instructions-for-copilot-code-review) in the target repository. They are on by default.
 
-### Run the install prompt
+#### Run the install prompt
 
 Choose one way:
 
@@ -100,7 +114,7 @@ The description lists each module with its resolved version and installed folder
 Do not upgrade dependencies, change application code, edit repository settings, push to the default branch or force-push. Mark nothing as verified that you did not check.
 ````
 
-### Review and merge the pull request
+#### Review and merge the pull request
 
 The agent opens one pull request on branch `org-rules/install`. Before you merge it, check that:
 
