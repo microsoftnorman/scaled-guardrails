@@ -1,0 +1,44 @@
+{
+  "stack": "spring-boot",
+  "version": "3.0.13",
+  "line": "3.0",
+  "verified": "2026-12-10",
+  "related": {
+    "spring-framework": "6.0.x",
+    "java": "17-21"
+  },
+  "sources": [
+    "https://docs.spring.io/spring-boot/docs/3.0.13/reference/html/getting-started.html",
+    "https://docs.spring.io/spring-boot/docs/3.0.13/reference/html/dependency-versions.html",
+    "https://docs.spring.io/spring-boot/docs/3.0.13/reference/html/features.html",
+    "https://docs.spring.io/spring-boot/docs/3.0.13/reference/html/io.html",
+    "https://docs.spring.io/spring-boot/docs/3.0.13/reference/html/web.html",
+    "https://docs.spring.io/spring-boot/docs/3.0.13/reference/html/data.html",
+    "https://docs.spring.io/spring-boot/docs/3.0.13/reference/html/actuator.html",
+    "https://docs.spring.io/spring-boot/docs/3.0.13/maven-plugin/reference/htmlsingle/",
+    "https://docs.spring.io/spring-boot/docs/3.0.13/gradle-plugin/reference/htmlsingle/",
+    "https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-3.0-Migration-Guide",
+    "https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-3.0-Release-Notes",
+    "https://github.com/spring-projects/spring-boot/wiki/Supported-Versions",
+    "https://api.spring.io/projects/spring-boot/generations",
+    "https://api.spring.io/projects/spring-framework/generations",
+    "https://github.com/spring-projects/spring-framework/blob/v6.0.23/framework-docs/modules/ROOT/pages/integration/rest-clients.adoc",
+    "https://github.com/spring-projects/spring-framework/blob/v6.0.23/framework-docs/modules/ROOT/pages/integration/scheduling.adoc",
+    "https://github.com/spring-projects/spring-framework/blob/v6.0.23/framework-docs/modules/ROOT/pages/integration/cache.adoc",
+    "https://github.com/spring-projects/spring-framework/blob/v6.0.23/framework-docs/modules/ROOT/pages/web/webmvc/mvc-ann-rest-exceptions.adoc",
+    "https://github.com/spring-projects/spring-framework/blob/v6.0.23/framework-docs/modules/ROOT/pages/data-access/transaction/declarative/annotations.adoc",
+    "https://github.com/spring-projects/spring-security/blob/6.0.8/docs/modules/ROOT/pages/whats-new.adoc",
+    "https://github.com/spring-projects/spring-security/blob/6.0.8/docs/modules/ROOT/pages/servlet/authorization/authorize-http-requests.adoc",
+    "https://github.com/spring-projects/spring-retry/blob/v2.0.4/README.md",
+    "https://maven.apache.org/surefire/maven-surefire-plugin/examples/inclusion-exclusion.html",
+    "https://maven.apache.org/surefire/maven-failsafe-plugin/",
+    "https://docs.gradle.org/7.6.4/userguide/java_testing.html"
+  ],
+  "gaps": [
+    "Managed versions and system requirements were read for 3.0.13 only; patches 3.0.0 through 3.0.12 manage older releases.",
+    "The Spring Retry starter or AOP coordinate for @Retryable was not verified; only the Spring Retry README note about AOP classes was read.",
+    "Support for @Observed and Spring Cloud Sleuth on this line was not verified and is not covered.",
+    "The javax.annotation scope within the Jakarta migration was not verified.",
+    "Failsafe default include patterns were not opened; only its role and the mvn verify lifecycle are cited."
+  ]
+}

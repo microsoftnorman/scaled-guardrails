@@ -1,0 +1,8 @@
+# Example organization rules, install prompt and entry point.
+# Replace the example team below with your organization's rules maintainers.
+/.github/copilot-instructions.md @example-org/rules-maintainers
+/.github/instructions/org-rules/ @example-org/rules-maintainers
+/.github/skills/ @example-org/rules-maintainers
+/.github/prompts/ @example-org/rules-maintainers
+/.github/CODEOWNERS @example-org/rules-maintainers
+/README.md @example-org/rules-maintainers
