@@ -1,0 +1,204 @@
+name: Guardrails sync
+
+# Opens or refreshes one pull request per target repository listed in
+# .github/guardrails-targets.json. The rules come from the selected release tag
+# and the target's committed build files choose the version folders. The
+# workflow never merges, never runs target code and never writes workflow files.
+
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: "Only sync this owner/name from the targets file (blank for all)"
+        required: false
+        default: ""
+      dry-run:
+        description: "Report what would change without pushing or opening pull requests"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guardrails-sync
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      targets: ${{ steps.plan.outputs.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          ONLY: ${{ inputs.repository }}
+          HAS_CLIENT_ID: ${{ vars.GUARDRAILS_APP_CLIENT_ID != '' }}
+          HAS_KEY: ${{ secrets.GUARDRAILS_APP_PRIVATE_KEY != '' }}
+        run: |
+          set -euo pipefail
+          skip() {
+            echo "targets=[]" >> "$GITHUB_OUTPUT"
+            echo "$1" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+
+          if [[ $EVENT == release ]]; then
+            [[ $PRERELEASE != true ]] || skip "Skipped: $RELEASE_TAG is a prerelease."
+            tag=$RELEASE_TAG
+          else
+            tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName) ||
+              skip "Skipped: this repository has no published release."
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+          targets=$(jq -ce --arg only "$ONLY" '
+            [.targets[]
+             | select($only == "" or .repository == $only)
+             | {repository, versions: ((.versions // {}) | tojson)}]' .github/guardrails-targets.json)
+          bad=$(jq -r '.[].repository | select(test("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$") | not)' <<<"$targets")
+          [[ -z $bad ]] || { echo "::error::Invalid repository in targets file: $bad"; exit 1; }
+          if [[ -n $ONLY && $targets == "[]" ]]; then
+            echo "::error::$ONLY is not listed in .github/guardrails-targets.json"
+            exit 1
+          fi
+          [[ $targets != "[]" ]] || skip "No target repositories are listed in .github/guardrails-targets.json."
+          if [[ $HAS_CLIENT_ID != true || $HAS_KEY != true ]]; then
+            echo "::error::Set the GUARDRAILS_APP_CLIENT_ID variable and GUARDRAILS_APP_PRIVATE_KEY secret first"
+            exit 1
+          fi
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "Syncing $(jq length <<<"$targets") repositories to $tag." >> "$GITHUB_STEP_SUMMARY"
+
+  sync:
+    needs: plan
+    if: needs.plan.outputs.targets != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    env:
+      REPO: ${{ matrix.target.repository }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      DRY_RUN: ${{ inputs.dry-run && 'true' || 'false' }}
+    steps:
+      - id: target
+        run: |
+          echo "owner=${REPO%%/*}" >> "$GITHUB_OUTPUT"
+          echo "name=${REPO#*/}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.GUARDRAILS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GUARDRAILS_APP_PRIVATE_KEY }}
+          owner: ${{ steps.target.outputs.owner }}
+          repositories: ${{ steps.target.outputs.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.target.repository }}
+          token: ${{ steps.token.outputs.token }}
+          path: target
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Plan and write the rule pack
+        env:
+          VERSIONS: ${{ matrix.target.versions }}
+        run: |
+          set -euo pipefail
+          node source/scripts/guardrails-sync.mjs --source source --ref "$TAG" --target target \
+            --versions "$VERSIONS" --write \
+            --report "$RUNNER_TEMP/report.json" --body "$RUNNER_TEMP/body.md" > /dev/null
+          {
+            echo "## $REPO"
+            cat "$RUNNER_TEMP/body.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or refresh the pull request
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          report=$RUNNER_TEMP/report.json
+          status=$(jq -r .status "$report")
+          case $status in
+            blocked)
+              echo "::warning title=Guardrails sync blocked::$REPO needs attention; see the job summary"
+              exit 0 ;;
+            current|not-applicable)
+              echo "$REPO is $status."
+              exit 0 ;;
+          esac
+          if [[ $DRY_RUN == true ]]; then
+            echo "Dry run: $REPO would get an $status pull request."
+            exit 0
+          fi
+
+          branch=guardrails/sync
+          bot="${APP_SLUG}[bot]"
+          marker="<!-- guardrails-plan: $(jq -r .plan "$report") -->"
+
+          open=$(gh pr list --repo "$REPO" --head "$branch" --state open --json number,body --jq '.[0] // empty')
+          number=
+          if [[ -n $open ]]; then
+            number=$(jq -r .number <<<"$open")
+            if jq -e --arg marker "$marker" '.body | contains($marker)' <<<"$open" >/dev/null; then
+              echo "Pull request #$number already proposes this change."
+              exit 0
+            fi
+            others=$(gh api --paginate "repos/$REPO/pulls/$number/commits" --jq '.[].author.login // "unknown"' |
+              grep -vxF "$bot" || true)
+            if [[ -n $others ]]; then
+              echo "::warning title=Guardrails sync skipped::$REPO pull request #$number has commits from other authors"
+              exit 0
+            fi
+          fi
+          declined=$(gh pr list --repo "$REPO" --head "$branch" --state closed --limit 20 --json body,mergedAt \
+            --jq "[.[] | select(.mergedAt == null and (.body | contains(\"$marker\")))] | length")
+          if [[ $declined != 0 ]]; then
+            echo "A closed pull request already proposed this change; not reopening it."
+            exit 0
+          fi
+
+          if [[ $status == install ]]; then title="Install org guardrails from $TAG"; else title="Update org guardrails to $TAG"; fi
+          id=$(gh api "users/$APP_SLUG%5Bbot%5D" --jq .id)
+          cd target
+          git switch -q -C "$branch"
+          git add -A -- .github
+          git -c user.name="$bot" -c user.email="$id+$bot@users.noreply.github.com" commit -q -m "$title"
+          expected=$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)
+          git push -q --force-with-lease="refs/heads/$branch:$expected" origin "HEAD:refs/heads/$branch"
+
+          if [[ -n $number ]]; then
+            gh pr edit "$number" --repo "$REPO" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --repo "$REPO" --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi

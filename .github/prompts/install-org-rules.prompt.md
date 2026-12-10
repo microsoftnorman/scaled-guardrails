@@ -16,6 +16,7 @@ Run `SRC="$(mktemp -d)/org-rules-src" && git clone --depth 1 https://github.com/
 - `.github/instructions/org-rules/<stack>/common/`
 - `.github/instructions/org-rules/<stack>/<version>/` with its `manifest.json`
 - `.github/skills/java-spring-review/` and `.github/skills/react-review/`
+- `scripts/guardrails-sync.mjs`, which records checksums (it is not copied into the target)
 
 ## 2. Resolve versions
 
@@ -52,6 +53,8 @@ Write into the target repository:
    ```
 
 **Module scoping.** When every module is `.`, leave `applyTo` unchanged. Otherwise, in each copied version folder's `*.instructions.md`, prefix every comma-separated `applyTo` glob with each module path that uses that folder (`**/*.java` becomes `services/orders/**/*.java,services/billing/**/*.java`). Do the same in `common/` with every module of that stack, except the `*-discovery.instructions.md` files, which keep their original globs.
+
+After scoping, run `node "$SRC/scripts/guardrails-sync.mjs" --record --entry "$SRC/.github/copilot-instructions.md"` from the target repository root. This records the installed files' SHA-256 checksums in `.github/instructions/org-rules/managed-files.lock.json`, which the central sync workflow checks before it proposes updates. If Node or the checksum step fails, stop and report why instead of opening a partial installation PR.
 
 Leave `.github/instructions/team-rules/` and every other file alone.
 

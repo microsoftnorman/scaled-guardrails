@@ -7,7 +7,7 @@ Usage: bash install.sh [--release vX.Y.Z | --main] [--apply]
                        [--spring-boot X.Y.Z] [--react X.Y.Z]
 
 Run from the root of the target Git repository. Supply at least one exact
-resolved version. By default, preview an install from the latest release.
+resolved version. By default, preview the rule pack from the latest release.
 EOF
 }
 
@@ -38,7 +38,7 @@ while (($#)); do
 done
 [[ -n $spring_boot || -n $react ]] || fail 'supply --spring-boot or --react (see --help)'
 
-for tool in git curl jq tar; do
+for tool in git curl jq tar node; do
   command -v "$tool" >/dev/null || fail "missing dependency: $tool"
 done
 prefix=$(git rev-parse --show-prefix) || fail 'run from the root of the target Git repository'
@@ -92,6 +92,9 @@ if [[ -f $entry ]]; then
   fi
 fi
 
+[[ -f $archive/scripts/guardrails-sync.mjs ]] ||
+  fail "$ref predates the checksum lock used by the sync workflow; choose a newer release or --main"
+
 stage_stack() {
   local stack=$1 version=$2 skill=$3 manifest line folder='' dest
   local stack_source=$source_gh/$rules/$stack
@@ -114,6 +117,8 @@ stage_stack() {
 
 if [[ -n $spring_boot ]]; then stage_stack spring-boot "$spring_boot" java-spring-review; fi
 if [[ -n $react ]]; then stage_stack react "$react" react-review; fi
+node "$archive/scripts/guardrails-sync.mjs" --record --repo "$stage" \
+  --entry "$source_gh/copilot-instructions.md"
 
 (cd "$stage" && find .github -type f | LC_ALL=C sort) > "$tmp/files"
 for stack in spring-boot react; do
