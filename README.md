@@ -162,6 +162,19 @@ To check that the rules are active, open a small pull request in a test reposito
 
 Example checks with sample repositories can confirm that a chosen assistant loads the expected rules and reports their IDs. Repeat those checks in your own environment before relying on the results.
 
+### Make review a merge requirement
+
+You can require a Copilot review against the org rules before a pull request merges, then let Copilot and GitHub carry it the rest of the way. Setting names below come from [Configuring code review by GitHub Copilot](https://docs.github.com/copilot/how-tos/agents/copilot-code-review/automatic-code-review) and [Agent Merge](https://docs.github.com/copilot/how-tos/copilot-on-github/use-copilot-agents/watch-and-fix-pull-requests). Check them against your plan and GitHub version.
+
+1. **Request a Copilot review on every pull request.** In a branch ruleset that targets the default branch, under "Branch rules," select **Automatically request Copilot code review**. Turn on **Review new pushes** so each push gets a fresh review. Organizations can apply the same ruleset to many repositories.
+2. **Require an approval.** In the same ruleset, turn on **Require a pull request before merging** with at least one required approval, plus **Require review from Code Owners**. Code-owner review applies only to paths listed in `.github/CODEOWNERS`, so keep that file limited to the rule paths described in [Review and merge the pull request](#review-and-merge-the-pull-request).
+3. **Let Copilot's approval count.** In the repository's Copilot code review settings, turn on **Allow Copilot approvals to count toward merge requirements**. It is off by default. Copilot approves only when its review judges the pull request ready, and a new push dismisses its approval the same way it dismisses a human's. Before relying on it, open a test pull request with a known violation and confirm that Copilot reports the `Blocking <RULE-ID>:` finding and withholds approval.
+4. **Limit which changes Copilot can approve.** The same setting accepts up to 15 file globs, and Copilot's approval counts only when every changed file matches one of them. List your application paths, such as `src/**`, and leave out `.github/**`. Changes to the org rules, skills and entry file then still need a human code owner, so the agent can't approve a change to its own rules.
+5. **Turn on Agent Merge.** In a pull request's merge box, click **Watch and fix** and choose **Fix failed Actions workflows**, **Resolve merge conflicts**, or both. To turn it on for every pull request you create, select **Enable Agent Merge automatically for pull requests I create** in your Copilot settings. Agent Merge doesn't support stacked pull requests or pull requests from forks.
+6. **Turn on auto-merge.** Agent Merge fixes blockers but doesn't merge. Enable **Allow auto-merge** in the repository settings and turn on auto-merge for the pull request, and GitHub merges it once the required reviews and status checks pass.
+
+Pair this with required status checks for the rules a linter can enforce (see [Linters or instructions](#linters-or-instructions)). A required check fails every time a mechanical rule is broken, while a Copilot review can miss a violation.
+
 ## How it works
 
 ```mermaid
